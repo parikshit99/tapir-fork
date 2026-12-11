@@ -362,7 +362,7 @@ other names. So a check relies on nothing the template gives (#4003):
 - it makes the attributes, elements, layouts and library parts it uses, and sets the settings it relies on
   (a window's marker, a door's size), instead of taking the template's;
 - it finds them by what it saved (`"save"`), by GUID or by type, never by place in a read-everything answer
-  (`attributes[1]` of `GetAttributesByType`, `children[0].children[0]` of the Project Map), by how many the
+  (`attributes[1]` of `GetAttributesByType`, the first Object of `GetAvailableLibraryParts`), by how many the
   template has (`"len"` of `GetDatabases`), or by a name another language translates ("General GDL Object");
 - it never expects an English text that Archicad writes, only Tapir's own.
 

@@ -132,15 +132,14 @@ class TemplateTest (unittest.TestCase):
 
     def test_what_leans_on_the_template (self):
         found = g.template_findings ('t.json', None, LEANS)
-        self.assertEqual (len (found), 5)
-        self.assertIn ('steps "an object of the library" save objectParent (libraryParts[0].guid)', found[4])
+        self.assertEqual (len (found), 4)
+        self.assertIn ('steps "an object of the library" save objectParent (libraryParts[0].guid)', found[3])
         self.assertIn ('steps "surfaces" save s2 (attributes[1].attributeId.guid): picks the template\'s item', found[0])
-        self.assertIn ('steps "map" expect[0]', found[1])
-        self.assertIn ("navigator tree", found[1])
-        self.assertIn ('steps "sections" expect[0] (databases): counts what the template has', found[2])
-        self.assertIn ('steps "parent": "General GDL Object"', found[3])
-        # the first item, items the check named or made, and elements of an empty project are not the template's
-        self.assertFalse (any ('s1' in f or '"mine"' in f or '"walls"' in f for f in found))
+        self.assertIn ('steps "sections" expect[0] (databases): counts what the template has', found[1])
+        self.assertIn ('steps "parent": "General GDL Object"', found[2])
+        # the first item, items the check named or made, elements of an empty project, and the Project Map's
+        # own levels (project, stories group, story: Archicad's, the same in every language) are not the template's
+        self.assertFalse (any ('s1' in f or '"mine"' in f or '"walls"' in f or '"map"' in f for f in found))
 
     def test_only_new_or_changed_steps (self):
         self.assertEqual (g.template_findings ('t.json', LEANS, LEANS), [])
@@ -196,7 +195,7 @@ class RefsTest (unittest.TestCase):
         pathlib.Path ('archicad-addon/Test/checks/leans.json').write_text (json.dumps (LEANS))
         self.commit ('a new check that leans on the template')
         found = g.check_refs ('main', 'HEAD')
-        self.assertEqual (len (found), 5)
+        self.assertEqual (len (found), 4)
         self.assertTrue (all (f.startswith ('archicad-addon/Test/checks/leans.json: ') for f in found))
 
     def test_generated_docs (self):

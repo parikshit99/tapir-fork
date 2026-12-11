@@ -333,7 +333,7 @@ So:
 - **A check relies on nothing the template or the library's language gives** (#4003): it makes the
   attributes, elements, layouts and library parts it uses and sets the tool settings it depends on (a
   window's marker, a door's size); it finds things by what it saved, by GUID or by type, never by their
-  place in a read-everything answer (`attributes[1]`, `children[0].children[0]`), by how many the
+  place in a read-everything answer (`attributes[1]`), by how many the
   template has, or by a name another language translates ("General GDL Object"); it never expects an
   English text Archicad writes. German Archicad failed such checks on `main` while INT passed them.
 - **A failure only in a non-INT Archicad** (GER, FRA, ...) that `main` has there too is that Archicad's
@@ -353,8 +353,9 @@ an existing check file, has fewer assertion rows (`path` or `expr`, `expectAny` 
 docs the release generates (`docs/llms-full.txt`, `docs/commands/**`, `docs/limits/index.md`), and, in
 an added or changed step of any check file, new ones included, that leans on the template: an item a
 read-everything command (`GetAttributesByType`, `GetDatabases`, `GetNavigatorItemTree`, ...) was not
-pointed at by the check, picked by its place after the first, by its depth in a navigator tree or by a
-count, or a name of the international template or library (`LOCALIZED_NAMES`); each
+pointed at by the check, picked by its place after the first or by a
+count, a library part saved by its place in `GetAvailableLibraryParts`, or a name of the international
+template or library (`LOCALIZED_NAMES`) the step sends; each
 finding names the file and row. `--template-audit` lists that for every check as it is. Only a maintainer, with the evidence, sets the `check-change-approved`
 label (then re-runs the job), which turns the findings into a notice. Auto-merge never merges a bot PR
 that changes an existing check's expectations: a person does.

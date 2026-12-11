@@ -21,11 +21,10 @@ and docs/limits/index.md.
 It also reports (f) a check that leans on the template (#4003): in every added or changed step of a
 check file, new ones included, a step that reads everything of a kind (READ_ALL: GetAttributesByType,
 GetDatabases, GetNavigatorItemTree, ...) told only the kind (KIND_PARAMS), so nothing the check made,
-and then saves or expects an item by its place after the first (`attributes[1]`), a count of the
-template's attributes, viewpoints or map items (`len`), or an item below the first level of a
-navigator tree (`children[0]...children[0]`); and a
-name of the international template or library (LOCALIZED_NAMES) in any step's parameters or
-expectations. Another language's template has other attributes, maps and defaults, and its library
+and then saves or expects an item by its place after the first (`attributes[1]`), or a count of the
+template's attributes, viewpoints or map items (`len`); and a
+name of the international template or library (LOCALIZED_NAMES) in any step's parameters, and a
+library part saved by its place in GetAvailableLibraryParts. Another language's template has other attributes, maps and defaults, and its library
 other names: German Archicad failed such checks on main while the international one passed them. A
 check makes or sets what it relies on, and finds it by what it saved, by GUID or by type.
 python tools/check_guardrails.py --template-audit lists (f) for every check file as it is.
@@ -81,7 +80,6 @@ BEYOND_FIRST = re.compile (r'^[A-Za-z0-9_.]*?\[([1-9][0-9]*)\]')
 # The loaded library's parts: which comes first differs between languages' libraries too (#4014).
 ANY_PLACE = frozenset (('GetAvailableLibraryParts',))
 ANY_INDEX = re.compile (r'^[A-Za-z0-9_.]*?\[[0-9]+\]')
-NESTED_CHILDREN = re.compile (r'children\[\d+\].*children\[\d+\]')
 
 
 # --- reading a check ---------------------------------------------------------------------------
@@ -346,17 +344,16 @@ def template_findings (name, before, after):
             places += [(where, rule) for where, rule in rows_of (step) if is_assertion (rule)]
             for where, what in places:
                 path = what if isinstance (what, str) else (what.get ('path') if isinstance (what.get ('path'), str) else '')
-                if BEYOND_FIRST.match (path or '') or (step.get ('command') in ANY_PLACE and ANY_INDEX.match (path or '')):
+                saved = isinstance (what, str)
+                if BEYOND_FIRST.match (path or '') or (saved and step.get ('command') in ANY_PLACE and ANY_INDEX.match (path or '')):
                     findings.append (f'{name}: {key} {where} ({path}): picks the template\'s item by its place; '
                                      'save what the check made, or find it by GUID or type')
-                elif NESTED_CHILDREN.search (path or ''):
-                    findings.append (f'{name}: {key} {where} ({path}): relies on how the template\'s navigator '
-                                     'tree is built; find the item by its type or by what the check made')
                 elif isinstance (what, dict) and 'len' in what and step.get ('command') in COUNTED:
                     findings.append (f'{name}: {key} {where} ({path}): counts what the template has; count '
                                      'what the check made')
-        text = json.dumps ({'params': step.get ('params'), 'expect': step.get ('expect'),
-                            'expectAny': step.get ('expectAny')})
+        # Only what the check sends: an expectation's label is the check's own text, and a refusal Tapir
+        # writes ("use the Model Element") is Tapir's English in every language.
+        text = json.dumps (step.get ('params'))
         for word in LOCALIZED_NAMES:
             if word in text:
                 findings.append (f'{name}: {key}: "{word}" is a name of the international template or library, '
