@@ -428,7 +428,9 @@ python test_examples.py
   replace an INT result or one that names no language on its version (a tester with AC30 GER and AC30 INT on
   one machine posts both), lets a trusted INT pass replace it, and starts a fresh review when the head's
   `claude-review` failed; such a failure starts no review, and the review neither blocks nor parks on it, nor
-  counts it as its own check failing.
+  counts it as its own check failing. A computer with one version in two languages (Archicad 30 GER and 30 INT)
+  has an entry per language in `runner.json` (`"language"`, written by `setup`), keyed `30 INT` / `30 GER` where the
+  version alone was (`ac_id`), with its own add-on list, and tests the INT one first (#4003).
   A failure the tester's Archicad language causes (a translated name, a default its template lacks) the review
   calls a German (or that language's) version issue and opens no new `test-blocker` issue for it, and
   nobody changes the check for it (*Checks: never weaken to pass*). A runner tests a PR only on the versions it needs, and numbers each result

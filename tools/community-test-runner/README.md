@@ -30,6 +30,13 @@ python tapir_test_runner.py gui
 
 Run `setup` again at any time to change the answers. `setup --yes` asks nothing.
 
+**One version in two languages** (#4003): with Archicad 30 GER and Archicad 30 INT on one computer (folders
+`Archicad 30 GER` and `Archicad 30 INT`, or programs whose names end in the language), `setup` lists both as
+`30 INT` and `30 GER`, and writes each with its `"language"`. Each gets its own add-on list and its own result,
+and the INT one is tested first: the international Archicad decides, and the other language's result is
+information only (`archicad_test_status.yml` sets its failure as informative and starts no review). `--ac 30`
+tests both, `--ac "30 INT"` one. A version installed once keeps no `"language"`, as before.
+
 The window lists the open pull requests with their checks, builds and last results (gray: in a
 fork you don't trust). **Test selected**, **Test everything due**, **Pause automatic testing**
 (otherwise it tests what is labelled `needs-test` every 15 minutes), **Stop after this test**,
@@ -235,7 +242,7 @@ that stopped moving.
 |---|---|
 | `prs` | one line per open pull request: own branch or fork, commit, labels, checks, built versions, last results |
 | `test` | what is labelled `needs-test`; `test 869 870` those; `test --all` every open non-draft one |
-| | `--ac 30` (repeatable), `--every-check`, `--no-post`, `--retest`, `--brief` |
+| | `--ac 30` (repeatable; `--ac "30 INT"` one language of a version), `--every-check`, `--no-post`, `--retest`, `--brief` |
 | `check [files]` | run checks against an Archicad that is open with an empty, untitled project (default: this checkout's `archicad-addon/Test/checks`); finds the port itself |
 | `try 3373` | try a change by hand (below): its build in an Archicad you see, your Tapir back when you quit it, then what you found is posted; `--ac 29`, `--no-post` |
 | `trial --ac 30 --build x.apx [files]` | the whole load, start, check, quit, restore cycle with a build of your own (an `.apx`, or a `.bundle` on macOS), no GitHub |
