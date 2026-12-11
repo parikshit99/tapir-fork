@@ -36,11 +36,12 @@ name: Archicad Test Status
 # and jobs that run no model hold statuses: write, and a login cannot hold a
 # comma or a space, so nobody else can write that ending.
 #
-# Another language's Archicad (GER, FRA, ...) is information, never a trigger (#4003): its
-# failure is set as a success that is no pass ("FAIL 3/5 GER, ...; informative only"), and
-# its result never replaces one in INT Archicad or one that names no language on the same
-# version, so a tester with AC30 GER and AC30 INT on one machine leaves the INT result
-# standing. Only "PASS ... INT, ..., trusted tester" counts as a pass anywhere.
+# Another language's Archicad (GER, FRA, ...) has a context of its own, archicad-test/AC30-GER
+# (#4003), so one computer with Archicad 30 GER and 30 INT posts both. The runner counts the
+# failing rows main passes in that same Archicad ("... tapir 2.2.1 new 2 ..."): such a failure
+# is the change's and fails the status; one main has there too is that Archicad's template or
+# language and is set as a success that is no pass ("...; informative only"). Only
+# "PASS ... INT, ..., trusted tester" counts as a pass anywhere.
 #
 # Who counts: everyone (the maintainer's decision). Testers run the runner
 # under their own GitHub accounts, which need no access to this repository, and
@@ -118,6 +119,12 @@ jobs:
             place="version ${BASH_REMATCH[1]} of ${BASH_REMATCH[2]}"
             if [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]; then last=true; fi
           fi
+          # How many failing rows main does not fail in this same Archicad (" new 2", #4003): the
+          # runner keeps main's failures from its baseline per version and language. None from a
+          # runner that does not know them (an older one, or no recent baseline).
+          newCount=""
+          new_re=' tapir [^ ]+ new ([0-9]+)( |$)'
+          if [[ "$line" =~ $new_re ]]; then newCount=${BASH_REMATCH[1]}; fi
 
           info=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json state,headRefOid,headRefName)
           state=$(jq -r '.state' <<<"$info")
@@ -170,12 +177,13 @@ jobs:
             who=$(sed -nE 's/.*tested by ([^,]+).*/\1/p' <<<"$1")
             echo "FAIL $score $2, tested by $who; outweighed by the INT pass of AC${3// /, AC}" | cut -c1-140
           }
-          # The same for a failure in another language's Archicad that no INT pass outweighs yet.
+          # The same for a failure in another language's Archicad that main has there too (or whose
+          # runner does not say), when no INT pass outweighs it.
           informative () {  # description, language
             local score who
             score=$(sed -nE 's/^FAIL ([0-9]+\/[0-9]+).*/\1/p' <<<"$1")
             who=$(sed -nE 's/.*tested by ([^,]+).*/\1/p' <<<"$1")
-            echo "FAIL $score $2, tested by $who; informative only, the INT Archicad decides" | cut -c1-140
+            echo "FAIL $score $2, tested by $who; informative only, main fails there too" | cut -c1-140
           }
           # The international Archicad (INT) decides (the maintainer's rule, 9 Dec 2026): a trusted
           # tester's INT pass of the head outweighs every failure in another language's Archicad
@@ -187,26 +195,26 @@ jobs:
               2>/dev/null || true; } | jq -c -s '[group_by(.context)[] | max_by(.id)]') || newest='[]'
           intPassed=$(jq -r '[.[] | select(.state == "success" and ((.description // "") | test("^PASS [0-9]+/[0-9]+ INT, .*trusted tester$")))
                              | .context | sub("archicad-test/AC"; "")] | join(" ")' <<<"$newest")
-          # A result in another language's Archicad is information, never a trigger (#4003): the
-          # 7-9 Dec 2026 bot merges went wrong by acting on German failures (fix rounds, test-blocker
-          # issues, language gates). So such a result never replaces an INT result, or one that names
-          # no language, on its version (a tester with both on one machine posts both for one
-          # commit), and its failure is set as informative: a success that is no pass, as only
-          # "PASS ... INT, ..., trusted tester" counts anywhere. Nothing then blocks on it, hands the
-          # pull request over, leaves it out of the combined build or stops the runners.
+          # Another language's Archicad (GER, FRA, ...) has a status of its own, archicad-test/AC30-GER,
+          # so a tester with Archicad 30 GER and 30 INT on one computer posts both and neither replaces
+          # the other (#4003). Its failure is the change's when the change brought it: main passes those
+          # rows in that same Archicad ("new 2"). Then it is a failure like any other, described
+          # "FAIL 3/5 GER new 2, ..." so that no "informative" reading (auto_merge.sh, the runner, lang_of
+          # and outweighed here) takes it for one, and an INT pass does not outweigh it. A failure main has
+          # too in that Archicad, or one whose runner does not say ("new 0", none), is that Archicad's
+          # template or language, not the change's: set as informative, a success that is no pass. The
+          # 7-9 Dec 2026 bot merges went wrong by acting on those (fix rounds, test-blocker issues,
+          # language gates); a check is made universal for them instead (CLAUDE.md).
+          statusContext="archicad-test/AC$version"
           isInformative=false
           if [ -n "$language" ] && [ "$language" != INT ]; then
-            current=$(jq -r --arg c "archicad-test/AC$version" '.[] | select(.context == $c) | [(.description // ""), (.target_url // "")] | @tsv' <<<"$newest")
-            if [ -n "$current" ]; then
-              IFS=$'\t' read -r curDesc curUrl <<<"$current"
-              curLang=$(lang_of "$curDesc" "$curUrl")
-              if [ -z "$curLang" ] || [ "$curLang" = INT ]; then
-                if [ -n "$curLang" ]; then which="in INT Archicad"; else which="that names no language"; fi
-                echo "AC$version already has a result $which ($curDesc): this result in $language Archicad does not replace it."
-                exit 0
-              fi
-            fi
-            if [ "$status" = failure ]; then
+            statusContext="archicad-test/AC$version-$language"
+            if [ "$status" = failure ] && [ -n "$newCount" ] && [ "$newCount" -gt 0 ]; then
+              description="FAIL $passed/$scored $language new $newCount, tested by $AUTHOR"
+              if [ -n "$place" ]; then description+=", $place"; fi
+              if [ "$trusted" = true ]; then description+=", trusted tester"; fi
+              echo "$newCount failing row(s) in $language Archicad are new with this change: a failure."
+            elif [ "$status" = failure ]; then
               status=success
               isInformative=true
               if [ -n "$intPassed" ]; then
@@ -214,7 +222,7 @@ jobs:
                 echo "The trusted INT pass of AC$intPassed outweighs this failure in $language Archicad on AC$version."
               else
                 description=$(informative "$description" "$language")
-                echo "A failure in $language Archicad on AC$version is informative only: the INT Archicad decides."
+                echo "A failure in $language Archicad on AC$version that main has there too (or not known): informative only."
               fi
             fi
           fi
@@ -234,10 +242,10 @@ jobs:
               echo "$context: the failure in $lang Archicad ($desc) is outweighed by this INT pass."
             done < <(jq -r '.[] | select(.state == "failure") | [.context, (.description // ""), (.target_url // "")] | @tsv' <<<"$newest")
           fi
-          gh api "repos/$REPO/statuses/$head" -f state="$status" -f context="archicad-test/AC$version" \
+          gh api "repos/$REPO/statuses/$head" -f state="$status" -f context="$statusContext" \
             -f description="$description" \
             -f target_url="$COMMENT_URL" >/dev/null
-          echo "archicad-test/AC$version = $status on $head ($description)"
+          echo "$statusContext = $status on $head ($description)"
 
           # A trusted pass is what a bot pull request waits for, and
           # auto-merge otherwise wakes only on a finished build or every six

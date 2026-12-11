@@ -816,15 +816,36 @@ def place_note(place: tuple[int, int] | None) -> str:
     return f" ({place[0]} of {place[1]} versions)" if place else ""
 
 
+def row_key(row: dict) -> tuple[str, str, str]:
+    """What names a row across runs: its check file, its step and its expectation."""
+    return (str(row.get("file") or row["check"]), str(row["step"]), str(row["what"]))
+
+
+def new_note(rows: list[dict], known: set[tuple[str, str, str]] | None) -> str:
+    """For the first line of a failed result: " new 2", the failing rows main does not fail in this same
+    Archicad (known_failures), so a reader tells the change's failures from this Archicad's (#4003). Nothing
+    when main's failures here are not known, or nothing failed."""
+    failures = [r for r in rows if r["ok"] is False]
+    if known is None or not failures:
+        return ""
+    return f" new {sum(1 for r in failures if row_key(r) not in known)}"
+
+
 def comment_body(rows: list[dict], ac_version: str, tapir_version: str, sha: str, limit: int = COMMENT_LIMIT,
-                 template: str = "", place: tuple[int, int] | None = None) -> str:
+                 template: str = "", place: tuple[int, int] | None = None,
+                 known: set[tuple[str, str, str]] | None = None) -> str:
     """The report to post on the pull request: the first line, which the workflows and the runner read,
     the counts, and only the failures, grouped by check, as they are what a fix needs. The passing rows
     stay in the runner's own report (report(), the window, `trial`): a pull request read like a log of
     every row, up to 30,000 characters a comment, and could not post at all with many checks (#3230).
     Then the check files it ran, with their rows passed (checks_run). Failures beyond limit are cut with a
-    count, and the list of checks gets the room the failures left. place: see place_note."""
-    first = report(rows, ac_version, tapir_version, sha).splitlines()[0] + place_note(place)
+    count, and the list of checks gets the room the failures left. place: see place_note.
+
+    known: the rows main fails in this same Archicad (known_failures). Then the failures come in two parts,
+    those new with this change first and those main has too here, and the first line counts the new ones
+    (new_note): a failure in another language's Archicad that main has there too is that Archicad's, one
+    the change brings is the change's (#4003)."""
+    first = report(rows, ac_version, tapir_version, sha).splitlines()[0] + new_note(rows, known) + place_note(place)
     scored = [r for r in rows if r["ok"] is not None]
     failures = [r for r in rows if r["ok"] is False]
     skipped = sum(1 for r in rows if r["ok"] is None and r["what"] not in NOTES)
@@ -838,24 +859,45 @@ def comment_body(rows: list[dict], ac_version: str, tapir_version: str, sha: str
     lines = [first, "", counts] + slowest_checks(rows)
     used = len("\n".join(lines + foot)) + 200
     shown = 0
-    for name in failed_checks:
-        own = [r for r in failures if r["check"] == name]
-        where = f" (`{own[0]['file']}`)" if own[0].get("file") else ""
-        block = ["", f"**{name}**{where}", "", "| step | expectation | detail |", "|---|---|---|"]
-        if used + len("\n".join(block)) + 1 > limit:
+    if known is None:
+        parts = [("", failures)]
+    else:
+        new = [r for r in failures if row_key(r) not in known]
+        old = [r for r in failures if row_key(r) in known]
+        where = f"Archicad {ac_version}"
+        parts = [(f"### New with this change ({len(new)})", new),
+                 (f"### Fails on main too in {where} ({len(old)}): not this change", old)]
+        parts = [(heading, part) for heading, part in parts if part]
+    full = True
+    for heading, part in parts:
+        if not full:
             break
-        lines += block
-        used += len("\n".join(block)) + 1
-        for r in own:
-            detail = str(r["detail"]).replace("|", "\\|").replace("\n", " ")
-            line = f"| {r['step']} | `{r['what']}` | {detail} |"
-            if used + len(line) + 1 > limit:
+        if heading:
+            if used + len(heading) + 2 > limit:
                 break
-            lines.append(line)
-            used += len(line) + 1
-            shown += 1
-        if shown < sum(1 for r in failures if r["check"] in failed_checks[:failed_checks.index(name) + 1]):
-            break
+            lines += ["", heading]
+            used += len(heading) + 2
+        names = list(dict.fromkeys(r["check"] for r in part))
+        for name in names:
+            own = [r for r in part if r["check"] == name]
+            where = f" (`{own[0]['file']}`)" if own[0].get("file") else ""
+            block = ["", f"**{name}**{where}", "", "| step | expectation | detail |", "|---|---|---|"]
+            if used + len("\n".join(block)) + 1 > limit:
+                full = False
+                break
+            lines += block
+            used += len("\n".join(block)) + 1
+            for r in own:
+                detail = str(r["detail"]).replace("|", "\\|").replace("\n", " ")
+                line = f"| {r['step']} | `{r['what']}` | {detail} |"
+                if used + len(line) + 1 > limit:
+                    full = False
+                    break
+                lines.append(line)
+                used += len(line) + 1
+                shown += 1
+            if not full:
+                break
     if shown < len(failures):
         lines += ["", f"... and {len(failures) - shown} more failures, left out to fit in one comment."]
     return "\n".join(lines + checks_run(rows, limit - len("\n".join(lines + foot)) - 100) + foot)
@@ -2345,14 +2387,16 @@ def test_pull(gh: GitHub, cfg: dict, pull: dict, ac: dict, login: str, post: boo
         remember_untested(sha, ac_id(ac), reason)
         return outcome(pull, ac, "skipped", "nothing was tested: " + reason)
     body = report(rows, label, version, sha, template_name(ac))
+    known = known_failures(label)
     kept = ""
     if post:
         try:
-            gh.comment(number, comment_body(rows, label, version, sha, template=template_name(ac), place=place))
+            gh.comment(number, comment_body(rows, label, version, sha, template=template_name(ac), place=place,
+                                            known=known))
         except NotPosted as exc:  # tested, and not again at every poll: it would be refused again
             remember_untested(sha, ac_id(ac), f"its result was {exc}")
             kept = f" - {exc}"
-    return outcome(pull, ac, "tested", body.splitlines()[0] + kept, rows, body, label)
+    return outcome(pull, ac, "tested", body.splitlines()[0] + new_note(rows, known) + kept, rows, body, label)
 
 
 # --- which of the tester's Archicad versions a pull request is tested on ------------------------------
@@ -2757,7 +2801,8 @@ def test_bundle(gh: GitHub, cfg: dict, pull: dict, bundle: dict, ac: dict, login
     body = report(rows, label, version, sha, template_name(ac))
     if post:
         try:
-            gh.comment(number, comment_body(rows, label, version, sha, template=template_name(ac), place=place))
+            gh.comment(number, comment_body(rows, label, version, sha, template=template_name(ac), place=place,
+                                            known=known_failures(label)))
         except NotPosted as exc:
             remember_untested(sha, ac_id(ac), f"its result was {exc}")
             kept.append(str(exc))
@@ -2786,6 +2831,35 @@ def trial(ac: dict, build: Path, checks: list[Path], as_brief: bool = False) -> 
 # broken in what was shipped.
 
 BASELINE_HOURS = 20
+BASELINE_KEEP_HOURS = 72  # main's failures here are used to sort a result's failures this long (known_failures)
+
+
+def baseline_file(label: str) -> Path:
+    """Where main's failing rows in this Archicad ("30 GER") wait for the pull requests' results."""
+    return host.state_dir() / f"baseline-AC{re.sub(r'[^A-Za-z0-9]+', '-', str(label)).strip('-')}.json"
+
+
+def remember_baseline(label: str, sha: str, rows: list[dict]) -> None:
+    """Keeps which rows main failed in this Archicad (version and language, archicad_label), so a pull
+    request's result here says which failures are new with its change and which main has too (#4003)."""
+    data = {"label": str(label), "sha": sha, "time": time.time(),
+            "failing": sorted(list(row_key(r)) for r in rows if r["ok"] is False)}
+    try:
+        baseline_file(label).write_text(json.dumps(data, indent=1), encoding="utf-8")
+    except OSError:
+        pass  # the next result is posted without telling new from known
+
+
+def known_failures(label: str) -> set[tuple[str, str, str]] | None:
+    """The rows main failed in this Archicad at its last baseline here (remember_baseline), or None when
+    there is none from the last BASELINE_KEEP_HOURS: then a result does not tell new from known."""
+    try:
+        data = json.loads(baseline_file(label).read_text(encoding="utf-8"))
+        if time.time() - float(data["time"]) > BASELINE_KEEP_HOURS * 3600:
+            return None
+        return {tuple(map(str, key)) for key in data["failing"] if len(key) == 3}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def test_baseline(gh: GitHub, cfg: dict, ac: dict, login: str, post: bool, retest: bool = False,
@@ -2822,6 +2896,7 @@ def test_baseline(gh: GitHub, cfg: dict, ac: dict, login: str, post: bool, retes
         reason = "; ".join(sorted({str(r["detail"]) for r in rows}) or ["no rows"])[:200]
         remember_untested(sha, ac_id(ac), reason)
         return outcome(target, ac, "skipped", "main: nothing was tested: " + reason)
+    remember_baseline(label, sha, rows)
     body = report(rows, label, version, sha, template_name(ac))
     kept = ""
     if post:
