@@ -63,13 +63,13 @@ READ_ALL = frozenset ((
     'GetBuildingMaterials', 'GetFills', 'GetLineTypes', 'GetProfiles', 'GetPenTables', 'GetZoneCategories',
     'GetLayerCombinations', 'GetModelViewOptions', 'GetStories', 'GetAttributeFolderStructure',
     'API.GetAllElements', 'API.GetElementsByType', 'API.GetAttributesByType', 'API.GetNavigatorItemTree',
-    'API.GetStories', 'API.GetAllPropertyDefinitions'))
+    'API.GetStories', 'API.GetAllPropertyDefinitions', 'GetAvailableLibraryParts'))
 # Names of the international template and library that other languages' Archicad translates.
 LOCALIZED_NAMES = ('General GDL Object', 'Model Element', 'Archicad Layer', 'Archicad Library',
                    'Embedded Library', 'Generic Wall', 'Generic Slab')
 # What a read-everything command is told: which kind (all of the template's), not which items.
 KIND_PARAMS = frozenset (('attributeType', 'attributeTypes', 'navigatorMapId', 'navigatorTreeId', 'elementType',
-                          'elementTypes', 'types', 'databaseTypes', 'type'))
+                          'elementTypes', 'types', 'databaseTypes', 'type', 'filterByTypeId'))
 # Counting these is counting the template's: an empty project of another language has other attributes,
 # viewpoints and map items, but no model elements.
 COUNTED = frozenset (('GetAttributesByType', 'GetDatabases', 'GetNavigatorItemTree', 'GetAllProperties',
@@ -78,6 +78,9 @@ COUNTED = frozenset (('GetAttributesByType', 'GetDatabases', 'GetNavigatorItemTr
                       'GetLayerCombinations', 'GetModelViewOptions', 'GetAttributeFolderStructure',
                       'API.GetAttributesByType', 'API.GetNavigatorItemTree', 'API.GetAllPropertyDefinitions'))
 BEYOND_FIRST = re.compile (r'^[A-Za-z0-9_.]*?\[([1-9][0-9]*)\]')
+# The loaded library's parts: which comes first differs between languages' libraries too (#4014).
+ANY_PLACE = frozenset (('GetAvailableLibraryParts',))
+ANY_INDEX = re.compile (r'^[A-Za-z0-9_.]*?\[[0-9]+\]')
 NESTED_CHILDREN = re.compile (r'children\[\d+\].*children\[\d+\]')
 
 
@@ -343,7 +346,7 @@ def template_findings (name, before, after):
             places += [(where, rule) for where, rule in rows_of (step) if is_assertion (rule)]
             for where, what in places:
                 path = what if isinstance (what, str) else (what.get ('path') if isinstance (what.get ('path'), str) else '')
-                if BEYOND_FIRST.match (path or ''):
+                if BEYOND_FIRST.match (path or '') or (step.get ('command') in ANY_PLACE and ANY_INDEX.match (path or '')):
                     findings.append (f'{name}: {key} {where} ({path}): picks the template\'s item by its place; '
                                      'save what the check made, or find it by GUID or type')
                 elif NESTED_CHILDREN.search (path or ''):

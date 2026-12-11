@@ -122,6 +122,8 @@ LEANS = {
          'save': {'x': 'attributes[1].attributeId.guid'}},
         {'id': 'walls', 'command': 'GetElementsByType', 'creates': False, 'params': {'elementType': 'Wall'},
          'expect': [{'path': 'elements', 'len': 1}]},
+        {'id': 'an object of the library', 'command': 'GetAvailableLibraryParts', 'creates': False,
+         'params': {'filterByTypeId': 'Object'}, 'save': {'objectParent': 'libraryParts[0].guid'}},
     ]}
 
 
@@ -130,7 +132,8 @@ class TemplateTest (unittest.TestCase):
 
     def test_what_leans_on_the_template (self):
         found = g.template_findings ('t.json', None, LEANS)
-        self.assertEqual (len (found), 4)
+        self.assertEqual (len (found), 5)
+        self.assertIn ('steps "an object of the library" save objectParent (libraryParts[0].guid)', found[4])
         self.assertIn ('steps "surfaces" save s2 (attributes[1].attributeId.guid): picks the template\'s item', found[0])
         self.assertIn ('steps "map" expect[0]', found[1])
         self.assertIn ("navigator tree", found[1])
@@ -193,7 +196,7 @@ class RefsTest (unittest.TestCase):
         pathlib.Path ('archicad-addon/Test/checks/leans.json').write_text (json.dumps (LEANS))
         self.commit ('a new check that leans on the template')
         found = g.check_refs ('main', 'HEAD')
-        self.assertEqual (len (found), 4)
+        self.assertEqual (len (found), 5)
         self.assertTrue (all (f.startswith ('archicad-addon/Test/checks/leans.json: ') for f in found))
 
     def test_generated_docs (self):
