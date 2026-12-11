@@ -421,11 +421,13 @@ python test_examples.py
   to its next commit), except that an INT runner still tests a commit that failed only in another language
   (below; an older status without the language is read from the result comment it links). The international Archicad decides: a trusted tester's INT pass of the head outweighs every failure
   in another language's Archicad (GER, FRA, ...), whose template, names and licence differ, on its own version
-  and on the versions no INT runner tested. `archicad_test_status.yml` puts the language in the status
-  (`FAIL 3/5 GER, tested by ...`), leaves a trusted INT pass standing when another language fails there,
-  replaces such a failure with it, sets such a failure on another version as `FAIL 0/2 GER, tested by ...;
-  outweighed by the INT pass of AC30` (a success that is no pass), whichever came first, and starts a fresh
-  review when the head's `claude-review` failed; the review neither blocks nor parks on such a failure, nor
+  and on the versions no INT runner tested. A result in another language's Archicad is information, never
+  a trigger (#4003): `archicad_test_status.yml` sets its failure as `FAIL 3/5 GER, tested by ...; informative
+  only, the INT Archicad decides`, or `...; outweighed by the INT pass of AC30` when a trusted INT pass is
+  there (a success that is no pass, so nothing blocks, hands over, leaves out or stops on it), never lets it
+  replace an INT result or one that names no language on its version (a tester with AC30 GER and AC30 INT on
+  one machine posts both), lets a trusted INT pass replace it, and starts a fresh review when the head's
+  `claude-review` failed; such a failure starts no review, and the review neither blocks nor parks on it, nor
   counts it as its own check failing.
   A failure the tester's Archicad language causes (a translated name, a default its template lacks) the review
   calls a German (or that language's) version issue and opens no new `test-blocker` issue for it, and
