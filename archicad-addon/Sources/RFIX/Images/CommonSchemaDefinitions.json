@@ -12183,6 +12183,11 @@
     "AnalyticalPointLoadData": {
         "type": "object",
         "properties": {
+            "layerIndex": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional layer attribute index of the new load. Archicad puts a load on the layer of its loaded member and keeps it there, so only that layer is accepted; another one is refused (an error item, no load created). When omitted, the load is on its member's layer."
+            },
             "pointLoad": {
                 "$ref": "#/AnalyticalPointLoad"
             }
@@ -12195,6 +12200,11 @@
     "AnalyticalEdgeLoadData": {
         "type": "object",
         "properties": {
+            "layerIndex": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional layer attribute index of the new load. Archicad puts a load on the layer of its loaded member and keeps it there, so only that layer is accepted; another one is refused (an error item, no load created). When omitted, the load is on its member's layer."
+            },
             "edgeLoad": {
                 "$ref": "#/AnalyticalEdgeLoad"
             },
@@ -12204,13 +12214,17 @@
         },
         "additionalProperties": false,
         "required": [
-            "edgeLoad",
-            "customData"
+            "edgeLoad"
         ]
     },
     "AnalyticalSurfaceLoadData": {
         "type": "object",
         "properties": {
+            "layerIndex": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional layer attribute index of the new load. Archicad puts a load on the layer of its loaded member and keeps it there, so only that layer is accepted; another one is refused (an error item, no load created). When omitted, the load is on its member's layer."
+            },
             "surfaceLoad": {
                 "$ref": "#/AnalyticalSurfaceLoad"
             },
@@ -12220,8 +12234,7 @@
         },
         "additionalProperties": false,
         "required": [
-            "surfaceLoad",
-            "customData"
+            "surfaceLoad"
         ]
     },
     "SolidOperationResult": {
